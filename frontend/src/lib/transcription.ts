@@ -38,8 +38,53 @@ export function sanitizeFileName(rawName: string): string {
   return cleaned || 'recording.mp3';
 }
 
+export const ALLOWED_AUDIO_EXTENSIONS = [
+  '.mp3',
+  '.m4a',
+  '.wav',
+  '.webm',
+  '.ogg',
+  '.flac',
+  '.mp4',
+] as const;
+
+export const UNSUPPORTED_FORMAT_ERROR =
+  'Unsupported file format. Please upload an MP3, M4A, WAV, WEBM, OGG, FLAC, or MP4 file.';
+
+function isSupportedAudioFormat(file: File): boolean {
+  const lowerName = (file.name || '').trim().toLowerCase();
+  const hasAllowedExtension = ALLOWED_AUDIO_EXTENSIONS.some((ext) =>
+    lowerName.endsWith(ext)
+  );
+
+  if (!hasAllowedExtension) {
+    return false;
+  }
+
+  const rawMime = (file.type || '').trim().toLowerCase().split(';')[0];
+  if (!rawMime) {
+    // Windows sometimes leaves file.type blank for .m4a or .flac
+    return true;
+  }
+
+  return (
+    rawMime.startsWith('audio/') ||
+    rawMime === 'video/mp4' ||
+    rawMime === 'video/webm' ||
+    rawMime === 'application/ogg'
+  );
+}
+
 export function validateAudioFile(file: File): string | null {
-  if (!file || file.size === 0) {
+  if (!file) {
+    return UNSUPPORTED_FORMAT_ERROR;
+  }
+
+  if (!isSupportedAudioFormat(file)) {
+    return UNSUPPORTED_FORMAT_ERROR;
+  }
+
+  if (file.size === 0) {
     return 'The selected audio file is empty.';
   }
 

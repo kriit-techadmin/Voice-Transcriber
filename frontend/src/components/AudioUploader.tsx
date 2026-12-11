@@ -64,12 +64,24 @@ export function AudioUploader({
     };
   }, []);
 
+  const clearLoadedFileState = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      setPreviewUrl(null);
+    }
+    setSelectedFile(null);
+    setAudioDurationSeconds(null);
+    setIsCheckingMetadata(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const replaceSelectedFile = async (file: File | null) => {
     const token = ++selectionTokenRef.current;
     setErrorMessage(null);
     setStage('idle');
-    setAudioDurationSeconds(null);
-    setIsCheckingMetadata(false);
+    clearLoadedFileState();
 
     // Case 3: User clicks Clear / Replace or selects a new audio file while an unsaved tempPath exists
     if (activeTempPath) {
@@ -78,19 +90,13 @@ export function AudioUploader({
 
     if (token !== selectionTokenRef.current) return;
 
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      setPreviewUrl(null);
-    }
-
     if (!file) {
-      setSelectedFile(null);
       return;
     }
 
     const validationError = validateAudioFile(file);
     if (validationError) {
-      setSelectedFile(null);
+      clearLoadedFileState();
       setErrorMessage(validationError);
       return;
     }
@@ -117,9 +123,7 @@ export function AudioUploader({
 
       if (Number.isFinite(duration) && duration > MAX_AUDIO_DURATION_SECONDS) {
         URL.revokeObjectURL(nextUrl);
-        setSelectedFile(null);
-        setPreviewUrl(null);
-        setAudioDurationSeconds(null);
+        clearLoadedFileState();
         const formattedMinutes = (duration / 60).toFixed(1);
         setErrorMessage(
           `Audio duration (${formattedMinutes} min) exceeds the 25-minute (1,500s) transcription limit. Please split the recording into shorter parts.`
@@ -127,6 +131,7 @@ export function AudioUploader({
         return;
       }
 
+      setErrorMessage(null);
       setSelectedFile(file);
       setPreviewUrl(nextUrl);
       setAudioDurationSeconds(Number.isFinite(duration) ? duration : null);
@@ -143,6 +148,7 @@ export function AudioUploader({
       }
 
       setIsCheckingMetadata(false);
+      setErrorMessage(null);
       setSelectedFile(file);
       setPreviewUrl(nextUrl);
       setAudioDurationSeconds(null);
@@ -153,10 +159,19 @@ export function AudioUploader({
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] || null;
-    if (file) {
-      void replaceSelectedFile(file);
-    }
     event.target.value = '';
+    if (!file) return;
+
+    const immediateError = validateAudioFile(file);
+    if (immediateError) {
+      selectionTokenRef.current += 1;
+      clearLoadedFileState();
+      setStage('idle');
+      setErrorMessage(immediateError);
+      return;
+    }
+
+    void replaceSelectedFile(file);
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -164,9 +179,18 @@ export function AudioUploader({
     setIsDragging(false);
     if (isBusy) return;
     const file = event.dataTransfer.files?.[0] || null;
-    if (file) {
-      void replaceSelectedFile(file);
+    if (!file) return;
+
+    const immediateError = validateAudioFile(file);
+    if (immediateError) {
+      selectionTokenRef.current += 1;
+      clearLoadedFileState();
+      setStage('idle');
+      setErrorMessage(immediateError);
+      return;
     }
+
+    void replaceSelectedFile(file);
   };
 
   const handleCancelTranscription = () => {
@@ -257,7 +281,7 @@ export function AudioUploader({
             <input
               ref={fileInputRef}
               type="file"
-              accept="audio/*,.mp3,.mp4,.mpeg,.mpga,.m4a,.wav,.webm,.ogg,.flac"
+              accept=".mp3,.m4a,.wav,.webm,.ogg,.flac,.mp4,audio/*,video/mp4,video/webm"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -380,26 +404,28 @@ export function AudioUploader({
           )}
 
           {/* Primary Action */}
-          <div className="mt-6 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              disabled={!selectedFile || isBusy || isCheckingMetadata}
-              onClick={() => void handleTranscribe()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 sm:w-auto"
-            >
-              {isBusy ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Transcribe
-                </>
-              )}
-            </button>
-          </div>
+          {selectedFile && (
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isBusy || isCheckingMetadata}
+                onClick={() => void handleTranscribe()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 sm:w-auto"
+              >
+                {isBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    Transcribe
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
