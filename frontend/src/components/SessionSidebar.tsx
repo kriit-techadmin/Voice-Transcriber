@@ -23,7 +23,7 @@ interface SessionSidebarProps {
   loadError: string | null;
   deletingRecordingId: string | null;
   unsavedDraft: UnsavedDraft | null;
-  activeView: 'new' | 'draft' | string;
+  activeTranscriptId: string | null;
   onSelectRecording: (recordingId: string) => void;
   onSelectDraft: () => void;
   onNewTranscript: () => void;
@@ -40,7 +40,7 @@ export function SessionSidebar({
   loadError,
   deletingRecordingId,
   unsavedDraft,
-  activeView,
+  activeTranscriptId,
   onSelectRecording,
   onSelectDraft,
   onNewTranscript,
@@ -66,7 +66,15 @@ export function SessionSidebar({
     <div className="flex h-full flex-col border-r border-slate-200/80 bg-white dark:border-slate-800/80 dark:bg-slate-900">
       {/* Brand Header */}
       <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-4 dark:border-slate-800/80">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onNewTranscript();
+            onCloseMobile();
+          }}
+          className="flex items-center gap-2.5 rounded-xl text-left transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          title="Return to upload screen"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
             <AudioLines className="h-5 w-5" />
           </div>
@@ -78,7 +86,7 @@ export function SessionSidebar({
               Speaker Chat Manager
             </p>
           </div>
-        </div>
+        </button>
         <button
           type="button"
           onClick={onCloseMobile}
@@ -109,7 +117,7 @@ export function SessionSidebar({
         <div className="px-3 pb-2">
           <div
             className={`group relative rounded-xl border p-2.5 transition ${
-              activeView === 'draft'
+              activeTranscriptId === 'draft'
                 ? 'border-amber-300 bg-amber-50/90 dark:border-amber-700/70 dark:bg-amber-950/40'
                 : 'border-amber-200/80 bg-amber-50/40 hover:bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/20'
             }`}
@@ -210,7 +218,7 @@ export function SessionSidebar({
         ) : (
           <ul className="space-y-1">
             {filteredRecordings.map((recording) => {
-              const isActive = activeView === recording.id;
+              const isActive = activeTranscriptId === recording.id;
               const isDeleting = deletingRecordingId === recording.id;
               const messages = Array.isArray(recording.messages) ? recording.messages : [];
               const speakerCount = new Set(messages.map((m) => m.speaker)).size;

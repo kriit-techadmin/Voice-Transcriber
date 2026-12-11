@@ -43,7 +43,8 @@ export function VoiceTranscriberApp() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [unsavedDraft, setUnsavedDraft] = useState<UnsavedDraft | null>(null);
-  const [activeView, setActiveView] = useState<'new' | 'draft' | string>('new');
+  const [activeTranscriptId, setActiveTranscriptId] = useState<string | null>(null);
+  const [uploaderResetKey, setUploaderResetKey] = useState(0);
 
   const [saveStage, setSaveStage] = useState<SaveStage>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -77,15 +78,12 @@ export function VoiceTranscriberApp() {
     }, 2800);
   }, []);
 
-  const refreshRecordings = useCallback(async (selectFirstIfEmpty = false) => {
+  const refreshRecordings = useCallback(async () => {
     setIsLoadingRecordings(true);
     setLoadError(null);
     try {
       const rows = await fetchRecordings();
       setRecordings(rows);
-      if (selectFirstIfEmpty && rows.length > 0 && !unsavedDraftRef.current) {
-        setActiveView((prev) => (prev === 'new' ? rows[0].id : prev));
-      }
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Failed to load recordings.'
@@ -104,7 +102,7 @@ export function VoiceTranscriberApp() {
     document.documentElement.classList.toggle('dark', initialTheme === 'dark');
     setHydrated(true);
 
-    void refreshRecordings(true);
+    void refreshRecordings();
 
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -156,7 +154,7 @@ export function VoiceTranscriberApp() {
       setUnsavedDraft(null);
       setSaveStage('idle');
       setSaveError(null);
-      setActiveView((prev) => (prev === 'draft' ? 'new' : prev));
+      setActiveTranscriptId((prev) => (prev === 'draft' ? null : prev));
 
       if (!silent) {
         notify('Discarded unsaved draft and removed temporary audio');
@@ -169,7 +167,8 @@ export function VoiceTranscriberApp() {
     if (unsavedDraft) {
       void discardUnsavedDraft(true);
     }
-    setActiveView('new');
+    setActiveTranscriptId(null);
+    setUploaderResetKey((prev) => prev + 1);
   };
 
   const handleTranscriptionComplete = (
@@ -197,7 +196,7 @@ export function VoiceTranscriberApp() {
     setUnsavedDraft(draft);
     setSaveStage('idle');
     setSaveError(null);
-    setActiveView('draft');
+    setActiveTranscriptId('draft');
     notify(
       `Transcribed ${result.messages.length} turns — review and click Save Transcript to archive`
     );
@@ -240,7 +239,7 @@ export function VoiceTranscriberApp() {
       setRecordings((prev) => [savedRow, ...prev]);
       setUnsavedDraft(null);
       setSaveStage('idle');
-      setActiveView(savedRow.id);
+      setActiveTranscriptId(savedRow.id);
       notify('Archived audio to Google Drive and saved transcript');
     } catch (err) {
       setSaveStage('error');
@@ -258,15 +257,11 @@ export function VoiceTranscriberApp() {
       }
       await deleteRecordingInDb(recording.id);
 
-      setRecordings((prev) => {
-        const remaining = prev.filter((item) => item.id !== recording.id);
-        if (activeView === recording.id) {
-          setActiveView(
-            unsavedDraft ? 'draft' : remaining.length > 0 ? remaining[0].id : 'new'
-          );
-        }
-        return remaining;
-      });
+      setRecordings((prev) => prev.filter((item) => item.id !== recording.id));
+      if (activeTranscriptId === recording.id) {
+        setActiveTranscriptId(null);
+        setUploaderResetKey((prev) => prev + 1);
+      }
 
       const url = audioUrls[recording.id];
       if (url) {
@@ -295,12 +290,12 @@ export function VoiceTranscriberApp() {
   };
 
   const activeSavedRecording =
-    activeView !== 'new' && activeView !== 'draft'
-      ? recordings.find((r) => r.id === activeView) || null
+    activeTranscriptId !== null && activeTranscriptId !== 'draft'
+      ? recordings.find((r) => r.id === activeTranscriptId) || null
       : null;
 
   const workspaceData: WorkspaceTranscriptData | null =
-    activeView === 'draft' && unsavedDraft
+    activeTranscriptId === 'draft' && unsavedDraft
       ? {
           id: unsavedDraft.id,
           isUnsaved: true,
@@ -335,7 +330,7 @@ export function VoiceTranscriberApp() {
       : null;
 
   const handleUpdateMessages = (nextMessages: ChatMessage[]) => {
-    if (activeView === 'draft' && unsavedDraft) {
+    if (activeTranscriptId === 'draft' && unsavedDraft) {
       setUnsavedDraft({ ...unsavedDraft, messages: nextMessages });
       return;
     }
@@ -364,7 +359,7 @@ export function VoiceTranscriberApp() {
   };
 
   const handleUpdateFileName = (nextFileName: string) => {
-    if (activeView === 'draft' && unsavedDraft) {
+    if (activeTranscriptId === 'draft' && unsavedDraft) {
       setUnsavedDraft({ ...unsavedDraft, fileName: nextFileName });
       return;
     }
@@ -395,7 +390,7 @@ export function VoiceTranscriberApp() {
   const handleUpdateSpeakerProfiles = (
     nextProfiles: Record<string, SpeakerProfile>
   ) => {
-    if (activeView === 'draft' && unsavedDraft) {
+    if (activeTranscriptId === 'draft' && unsavedDraft) {
       setUnsavedDraft({ ...unsavedDraft, speakerProfiles: nextProfiles });
       return;
     }
@@ -417,13 +412,13 @@ export function VoiceTranscriberApp() {
         loadError={loadError}
         deletingRecordingId={deletingRecordingId}
         unsavedDraft={unsavedDraft}
-        activeView={activeView}
-        onSelectRecording={(id) => setActiveView(id)}
-        onSelectDraft={() => setActiveView('draft')}
+        activeTranscriptId={activeTranscriptId}
+        onSelectRecording={(id) => setActiveTranscriptId(id)}
+        onSelectDraft={() => setActiveTranscriptId('draft')}
         onNewTranscript={handleNewTranscript}
         onDeleteRecording={(rec) => void handleDeleteRecording(rec)}
         onDiscardDraft={() => void discardUnsavedDraft(false)}
-        onRetryLoad={() => void refreshRecordings(false)}
+        onRetryLoad={() => void refreshRecordings()}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
@@ -515,6 +510,7 @@ export function VoiceTranscriberApp() {
             />
           ) : (
             <AudioUploader
+              key={uploaderResetKey}
               activeTempPath={unsavedDraft?.tempPath || null}
               onDiscardTempPath={() => discardUnsavedDraft(true)}
               onTranscriptionComplete={handleTranscriptionComplete}
