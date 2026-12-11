@@ -8,6 +8,7 @@ import {
   TranscriptWorkspace,
   type WorkspaceTranscriptData,
 } from '@/components/TranscriptWorkspace';
+import { formatErrorMessage } from '@/lib/formatError';
 import {
   deleteRecordingFromDrive,
   deleteRecordingInDb,
@@ -85,9 +86,7 @@ export function VoiceTranscriberApp() {
       const rows = await fetchRecordings();
       setRecordings(rows);
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : 'Failed to load recordings.'
-      );
+      setLoadError(formatErrorMessage(err));
     } finally {
       setIsLoadingRecordings(false);
     }
@@ -243,9 +242,7 @@ export function VoiceTranscriberApp() {
       notify('Archived audio to Google Drive and saved transcript');
     } catch (err) {
       setSaveStage('error');
-      setSaveError(
-        err instanceof Error ? err.message : 'Failed to archive and save transcript.'
-      );
+      setSaveError(formatErrorMessage(err));
     }
   };
 
@@ -281,9 +278,7 @@ export function VoiceTranscriberApp() {
 
       notify('Deleted recording and Google Drive audio');
     } catch (err) {
-      notify(
-        err instanceof Error ? err.message : 'Failed to delete recording.'
-      );
+      notify(formatErrorMessage(err));
     } finally {
       setDeletingRecordingId(null);
     }
@@ -350,7 +345,7 @@ export function VoiceTranscriberApp() {
           );
         })
         .catch((err) => {
-          notify(err instanceof Error ? err.message : 'Failed to sync edits');
+          notify(formatErrorMessage(err));
         })
         .finally(() => {
           setSyncingRecordingId((curr) => (curr === targetId ? null : curr));
@@ -379,7 +374,7 @@ export function VoiceTranscriberApp() {
           );
         })
         .catch((err) => {
-          notify(err instanceof Error ? err.message : 'Failed to rename recording');
+          notify(formatErrorMessage(err));
         })
         .finally(() => {
           setSyncingRecordingId((curr) => (curr === targetId ? null : curr));

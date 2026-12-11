@@ -1,3 +1,4 @@
+import { formatErrorMessage } from '@/lib/formatError';
 import { getSupabaseClient, getSupabaseConfig } from '@/lib/supabase';
 import {
   MAX_UPLOAD_SIZE_MB,
@@ -117,7 +118,7 @@ function mapStorageUploadError(uploadError: {
     return 'Temporary upload storage is temporarily full due to high traffic. Please retry in a moment.';
   }
 
-  return `Storage upload failed: ${msg}`;
+  return formatErrorMessage(msg) || 'Unable to upload temporary audio file.';
 }
 
 export async function removeTempAudio(tempPath: string | null | undefined): Promise<void> {
@@ -221,12 +222,10 @@ export async function transcribeAudioFile(
         );
       }
 
-      const errMsg =
-        (typeof parsed.error === 'string' && parsed.error) ||
-        `Transcription request failed with status ${response.status}.`;
-      const details =
-        typeof parsed.details === 'string' && parsed.details ? ` (${parsed.details})` : '';
-      throw new Error(`${errMsg}${details}`);
+      const cleaned = formatErrorMessage(parsed);
+      throw new Error(
+        cleaned || `The server could not process this request (status ${response.status}).`
+      );
     }
 
     const rawMessages = Array.isArray(parsed.messages) ? parsed.messages : [];

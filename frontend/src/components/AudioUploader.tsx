@@ -11,6 +11,7 @@ import {
   UploadCloud,
   XCircle,
 } from 'lucide-react';
+import { formatErrorMessage } from '@/lib/formatError';
 import {
   transcribeAudioFile,
   validateAudioFile,
@@ -97,7 +98,7 @@ export function AudioUploader({
     const validationError = validateAudioFile(file);
     if (validationError) {
       clearLoadedFileState();
-      setErrorMessage(validationError);
+      setErrorMessage(formatErrorMessage(validationError));
       return;
     }
 
@@ -126,7 +127,9 @@ export function AudioUploader({
         clearLoadedFileState();
         const formattedMinutes = (duration / 60).toFixed(1);
         setErrorMessage(
-          `Audio duration (${formattedMinutes} min) exceeds the 25-minute (1,500s) transcription limit. Please split the recording into shorter parts.`
+          formatErrorMessage(
+            `Audio duration (${formattedMinutes} min) exceeds the 25-minute (1,500s) transcription limit. Please split the recording into shorter parts.`
+          )
         );
         return;
       }
@@ -167,7 +170,7 @@ export function AudioUploader({
       selectionTokenRef.current += 1;
       clearLoadedFileState();
       setStage('idle');
-      setErrorMessage(immediateError);
+      setErrorMessage(formatErrorMessage(immediateError));
       return;
     }
 
@@ -186,7 +189,7 @@ export function AudioUploader({
       selectionTokenRef.current += 1;
       clearLoadedFileState();
       setStage('idle');
-      setErrorMessage(immediateError);
+      setErrorMessage(formatErrorMessage(immediateError));
       return;
     }
 
@@ -227,9 +230,7 @@ export function AudioUploader({
         setErrorMessage('Transcription cancelled and temporary audio was removed.');
       } else {
         setStage('error');
-        setErrorMessage(
-          err instanceof Error ? err.message : 'An unexpected transcription error occurred.'
-        );
+        setErrorMessage(formatErrorMessage(err));
       }
     } finally {
       abortControllerRef.current = null;

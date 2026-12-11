@@ -1,3 +1,4 @@
+import { formatErrorMessage } from '@/lib/formatError';
 import { getSupabaseClient, getSupabaseConfig } from '@/lib/supabase';
 import type { ChatMessage, Recording } from '@/types/transcript';
 
@@ -32,9 +33,8 @@ function mapDriveEdgeError(
     );
   }
 
-  const message = errStr || `${fallbackPrefix} with status ${status}.`;
-  const details = detailsStr ? ` (${detailsStr})` : '';
-  return new Error(`${message}${details}`);
+  const cleaned = formatErrorMessage(parsed);
+  return new Error(cleaned || `${fallbackPrefix}. Please try again.`);
 }
 
 export async function uploadRecordingToDrive(
@@ -123,7 +123,7 @@ export async function fetchRecordings(): Promise<Recording[]> {
     .order('created_at', { ascending: false });
 
   if (error) {
-    throw new Error(`Failed to load saved recordings: ${error.message}`);
+    throw new Error(formatErrorMessage(error));
   }
 
   return (data || []) as Recording[];
@@ -151,7 +151,7 @@ export async function insertRecording(input: {
 
   if (error || !data) {
     throw new Error(
-      `Failed to save recording to database: ${error?.message || 'No data returned'}`
+      error ? formatErrorMessage(error) : 'Failed to save recording to database.'
     );
   }
 
@@ -178,7 +178,7 @@ export async function updateRecordingInDb(
 
   if (error || !data) {
     throw new Error(
-      `Failed to update recording: ${error?.message || 'No data returned'}`
+      error ? formatErrorMessage(error) : 'Failed to update recording.'
     );
   }
 
@@ -190,6 +190,6 @@ export async function deleteRecordingInDb(id: string): Promise<void> {
   const { error } = await supabase.from('recordings').delete().eq('id', id);
 
   if (error) {
-    throw new Error(`Failed to delete recording from database: ${error.message}`);
+    throw new Error(formatErrorMessage(error));
   }
 }
