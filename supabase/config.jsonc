@@ -501,6 +501,12 @@
       "verify_jwt": false,
       "import_map": "./functions/transcribe-audio/deno.json",
       "entrypoint": "./functions/transcribe-audio/index.ts"
+    },
+    "drive-storage": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/drive-storage/deno.json",
+      "entrypoint": "./functions/drive-storage/index.ts"
     }
   }
 }
