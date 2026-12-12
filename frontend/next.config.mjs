@@ -3,7 +3,7 @@ const isProd = process.env.NODE_ENV === 'production';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'export',
-  basePath: isProd ? '/Voice-Transcriber' : '',
+  basePath: isProd ? '/voice-transcriber' : '',
   images: {
     unoptimized: true,
   },
